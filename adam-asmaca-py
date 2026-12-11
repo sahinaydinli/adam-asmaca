@@ -1,0 +1,278 @@
+import json
+import os
+import random
+
+SKOR_DOSYASI = "skorlar.json"
+
+# 6 yanlış hakkı için 7 aşamalı ASCII çizimi (0. indeks başlangıç, 6. indeks oyun sonu)
+ADAM_GORSELLERI = [
+    """
+       +---+
+       |   |
+           |
+           |
+           |
+           |
+    =========
+    """,
+    """
+       +---+
+       |   |
+       O   |
+           |
+           |
+           |
+    =========
+    """,
+    """
+       +---+
+       |   |
+       O   |
+       |   |
+           |
+           |
+    =========
+    """,
+    """
+       +---+
+       |   |
+       O   |
+      /|   |
+           |
+           |
+    =========
+    """,
+    """
+       +---+
+       |   |
+       O   |
+      /|\\  |
+           |
+           |
+    =========
+    """,
+    """
+       +---+
+       |   |
+       O   |
+      /|\\  |
+      /    |
+           |
+    =========
+    """,
+    """
+       +---+
+       |   |
+       O   |
+      /|\\  |
+      / \\  |
+           |
+    =========
+    """
+]
+
+KELIME_HAVUZU = {
+    "1": {
+        "kategori": "Yazılım ve Teknoloji",
+        "kelimeler": [
+            {"kelime": "ALGORİTMA", "ipucu": "Bir problemi çözmek için izlenen mantıksal adımlar dizisi"},
+            {"kelime": "DEĞİŞKEN", "ipucu": "Programlamada veri saklamak için kullanılan isimlendirilmiş alan"},
+            {"kelime": "DERLEYİCİ", "ipucu": "Yazılan kodu bilgisayarın anlayacağı makine diline çeviren program"},
+            {"kelime": "YAPAY ZEKA", "ipucu": "İnsan zekasını taklit ederek öğrenen ve karar veren sistemler"},
+            {"kelime": "VERİTABANI", "ipucu": "Bilgilerin düzenli ve ilişkili şekilde depolandığı dijital sistem"}
+        ]
+    },
+    "2": {
+        "kategori": "Türkiye Şehirleri",
+        "kelimeler": [
+            {"kelime": "SAKARYA", "ipucu": "Sapanca Gölü ve Karadeniz kıyısıyla bilinen Marmara şehri"},
+            {"kelime": "ESKİŞEHİR", "ipucu": "Porsuk Çayı ve öğrenci nüfusuyla ünlü İç Anadolu şehri"},
+            {"kelime": "TRABZON", "ipucu": "Sümela Manastırı ve Uzungöl'e ev sahipliği yapan şehir"},
+            {"kelime": "GAZİANTEP", "ipucu": "Baklavası ve zengin mutfak kültürüyle UNESCO listesindeki şehir"},
+            {"kelime": "ÇANAKKALE", "ipucu": "Hem Avrupa hem Asya kıtasında toprağı bulunan boğaz şehri"},
+            {"kelime": "MUŞ", "ipucu": "Malazgirt Ovası ve laleleriyle bilinen Doğu Anadolu şehri"}
+        ]
+    },
+    "3": {
+        "kategori": "Bilim ve Uzay",
+        "kelimeler": [
+            {"kelime": "KARA DELİK", "ipucu": "Çekim gücü ışığın bile kaçmasına izin vermeyen gök cismi"},
+            {"kelime": "YERÇEKİMİ", "ipucu": "Kütleli cisimlerin birbirini çekmesini sağlayan temel kuvvet"},
+            {"kelime": "TELESKOP", "ipucu": "Uzak gök cisimlerini gözlemlemek için kullanılan optik araç"},
+            {"kelime": "ATMOSFER", "ipucu": "Gezegenin etrafını saran gaz tabakası"},
+            {"kelime": "GALAKSİ", "ipucu": "Milyarlarca yıldız ve gezegenden oluşan devasa sistem"}
+        ]
+    }
+}
+
+
+def turkce_buyuk_harf(metin):
+    """Python'daki standart upper() fonksiyonunun i -> I hatasını önler."""
+    donusum = str.maketrans("iıüğşöç", "İIÜĞŞÖÇ")
+    return metin.translate(donusum).upper()
+
+
+def skorlari_yukle():
+    """Kayıtlı yüksek skorları JSON dosyasından okur."""
+    if os.path.exists(SKOR_DOSYASI):
+        with open(SKOR_DOSYASI, "r", encoding="utf-8") as dosya:
+            return json.load(dosya)
+    return []
+
+
+def skor_kaydet(oyuncu_adi, puan, kelime):
+    """Yeni skoru listeye ekler, sıralar ve en iyi 5 skoru dosyaya yazar."""
+    skorlar = skorlari_yukle()
+    skorlar.append({
+        "oyuncu": oyuncu_adi,
+        "puan": puan,
+        "kelime": kelime
+    })
+    # Puanı yüksekten düşüğe sırala ve ilk 5 kaydı tut
+    skorlar.sort(key=lambda x: x["puan"], reverse=True)
+    skorlar = skorlar[:5]
+
+    with open(SKOR_DOSYASI, "w", encoding="utf-8") as dosya:
+        json.dump(skorlar, dosya, ensure_ascii=False, indent=4)
+
+
+def skor_tablosunu_goster():
+    """En yüksek skorları ekrana yazdırır."""
+    skorlar = skorlari_yukle()
+    print("\n=== EN YÜKSEK SKORLAR (TOP 5) ===")
+    if not skorlar:
+        print("Henüz kaydedilmiş bir skor bulunmuyor.")
+        return
+
+    for sira, kayit in enumerate(skorlar, start=1):
+        print(f"{sira}. {kayit['oyuncu']} - {kayit['puan']} Puan (Kelime: {kayit['kelime']})")
+
+
+def kelime_tamamlandi_mi(gizli_kelime, dogru_harfler):
+    """Kelimedeki tüm harflerin (boşluklar hariç) bilinip bilinmediğini kontrol eder."""
+    for harf in gizli_kelime:
+        if harf != " " and harf not in dogru_harfler:
+            return False
+    return True
+
+
+def oyunu_baslat():
+    """Tek bir Adam Asmaca oyun turunu yönetir."""
+    print("\n--- Kategori Seçin ---")
+    for anahtar, bilgi in KELIME_HAVUZU.items():
+        print(f"{anahtar}. {bilgi['kategori']}")
+
+    kategori_secimi = input("Seçiminiz (1-3): ").strip()
+    if kategori_secimi not in KELIME_HAVUZU:
+        print("Geçersiz seçim! Varsayılan olarak 'Yazılım ve Teknoloji' seçildi.")
+        kategori_secimi = "1"
+
+    secilen_kategori = KELIME_HAVUZU[kategori_secimi]["kategori"]
+    secilen_veri = random.choice(KELIME_HAVUZU[kategori_secimi]["kelimeler"])
+    gizli_kelime = secilen_veri["kelime"]
+    ipucu_metni = secilen_veri["ipucu"]
+
+    can = 6
+    dogru_harfler = []
+    yanlis_harfler = []
+    ipucu_kullanildi = False
+
+    print(f"\nKategori: {secilen_kategori} | Toplam Can: {can}")
+    print("Not: Harf tahmin edebilir, 'İPUCU' yazarak ipucu alabilir veya kelimeyi doğrudan yazabilirsiniz.")
+
+    while can > 0:
+        yanlis_sayisi = 6 - can
+        print(ADAM_GORSELLERI[yanlis_sayisi])
+
+        # Kelimenin mevcut görünümünü oluştur (boşlukları otomatik göster)
+        ekran_kelimesi = ""
+        for karakter in gizli_kelime:
+            if karakter == " ":
+                ekran_kelimesi += "  "
+            elif karakter in dogru_harfler:
+                ekran_kelimesi += karakter + " "
+            else:
+                ekran_kelimesi += "_ "
+
+        print(f"Kelime : {ekran_kelimesi.strip()}")
+        print(f"Kalan Can: {can} | Yanlış Harfler: {', '.join(yanlis_harfler) if yanlis_harfler else 'Yok'}")
+
+        if kelime_tamamlandi_mi(gizli_kelime, dogru_harfler):
+            puan = (can * 20) + (len(gizli_kelime.replace(" ", "")) * 5) - (15 if ipucu_kullanildi else 0)
+            print(f"\nTEBRİKLER! Kelimeyi buldunuz: {gizli_kelime}")
+            print(f"Kazandığınız Puan: {puan}")
+            isim = input("Skor tablosu için adınız: ").strip() or "Anonim"
+            skor_kaydet(isim, puan, gizli_kelime)
+            return
+
+        tahmin = turkce_buyuk_harf(input("\nTahmininiz (Harf / Kelime / İPUCU): ").strip())
+
+        if not tahmin:
+            print("Uyarı: Boş giriş yaptınız.")
+            continue
+
+        # İpucu kontrolü
+        if tahmin == "İPUCU":
+            if not ipucu_kullanildi:
+                ipucu_kullanildi = True
+                print(f"İPUCU (-15 puan): {ipucu_metni}")
+            else:
+                print(f"İpucunu zaten kullandınız: {ipucu_metni}")
+            continue
+
+        # Doğrudan tam kelime tahmini kontrolü
+        if len(tahmin) > 1:
+            if tahmin == gizli_kelime:
+                dogru_harfler = list(set(gizli_kelime))
+                continue
+            else:
+                can -= 1
+                print("Yanlış kelime tahmini! 1 can kaybettiniz.")
+                continue
+
+        # Tek harf tahmini kontrolü
+        if not tahmin.isalpha():
+            print("Lütfen sadece harf girin.")
+            continue
+
+        if tahmin in dogru_harfler or tahmin in yanlis_harfler:
+            print(f"'{tahmin}' harfini daha önce denediniz!")
+            continue
+
+        if tahmin in gizli_kelime:
+            dogru_harfler.append(tahmin)
+            print(f"Güzel! '{tahmin}' harfi kelimede var.")
+        else:
+            yanlis_harfler.append(tahmin)
+            can -= 1
+            print(f"Maalesef '{tahmin}' harfi kelimede yok.")
+
+    # Can 0 olduğunda döngü biter
+    print(ADAM_GORSELLERI[6])
+    print(f"OYUN BİTTİ! Kaybettiniz. Doğru kelime: {gizli_kelime}")
+
+
+def ana_menu():
+    while True:
+        print("\n===============================")
+        print("   ADAM ASMACA OYUNU (PYTHON)  ")
+        print("===============================")
+        print("1. Yeni Oyun Başlat")
+        print("2. Yüksek Skorları Gör")
+        print("3. Çıkış")
+
+        secim = input("Seçiminiz (1-3): ").strip()
+
+        if secim == "1":
+            oyunu_baslat()
+        elif secim == "2":
+            skor_tablosunu_goster()
+        elif secim == "3":
+            print("Oyun kapatılıyor. Görüşmek üzere!")
+            break
+        else:
+            print("Geçersiz seçim, lütfen 1, 2 veya 3 girin.")
+
+
+if __name__ == "__main__":
+    ana_menu()
